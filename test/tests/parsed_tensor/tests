@@ -10,4 +10,25 @@
     max_parallel = 1
     min_slots = 2 # 333 MB per slot observed during https://civet.inl.gov/job/4323123/ during step Test cuda debug. Usage is over or within 100 MB of the total memory limit based on a 400 MB per slot limit.
   []
+  [broadcast]
+    requirement = 'The system shall fill every owned real-space cell with a parsed expression that '
+    issues = '#TBD'
+    design = 'ParsedCompute.md'
+    [single_coordinate]
+      type = CSVDiff
+      input = single_coordinate.i
+      csvdiff = single_coordinate_out.csv
+      compute_devices = 'cpu cuda mps xpu'
+      max_parallel = 2 # 2 ghost layers on the 5 x 4 grid
+      detail = 'depends on only one of the coordinates, and'
+    []
+    [constant]
+      type = CSVDiff
+      input = constant_expression.i
+      csvdiff = constant_expression_out.csv
+      compute_devices = 'cpu cuda mps xpu'
+      max_parallel = 2
+      detail = 'is a constant.'
+    []
+  []
 []

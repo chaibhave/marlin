@@ -241,10 +241,29 @@ ParsedCompute::computeBuffer()
   if (_domain.isRealSpaceMode())
   {
     const auto desired = _tensor_problem.getLocalTensorShape({});
-    const auto cur_sizes = _u.sizes();
-    if (static_cast<std::size_t>(_dim) > cur_sizes.size())
-      mooseError("ParsedCompute produced fewer spatial dims than expected.");
 
+    // an expression that does not depend on every coordinate (only on x, or a constant)
+    // evaluates to a broadcast shape with size-1 spatial dimensions (none for a constant):
+    // expand those to the owned cells first, so that the padding below adds ghost layers only
+    // instead of zero-filling the rest of the dimension
+    if (_u.dim() == 0)
+      _u = _u.reshape(std::vector<int64_t>(_dim, 1));
+    if (static_cast<std::size_t>(_dim) > static_cast<std::size_t>(_u.dim()))
+      mooseError("ParsedCompute produced fewer spatial dims than expected.");
+    std::vector<int64_t> owned(_u.sizes().begin(), _u.sizes().end());
+    const auto g = static_cast<int64_t>(_tensor_problem.getMaxGhostLayer());
+    bool broadcast = false;
+    for (const auto d : make_range(_dim))
+      if (owned[d] == 1 && desired[d] - 2 * g > 1)
+      {
+        owned[d] = desired[d] - 2 * g;
+        broadcast = true;
+      }
+    // contiguous: an expanded view aliases one value per broadcast line
+    if (broadcast)
+      _u = _u.expand(owned).contiguous();
+
+    const auto cur_sizes = _u.sizes();
     std::vector<int64_t> pad;
     pad.reserve(_dim * 2);
     bool needs_pad = false;
